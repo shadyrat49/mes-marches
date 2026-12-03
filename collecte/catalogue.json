@@ -1,7 +1,7 @@
 {
   "_aide": "Catalogue suivi chaque soir. Symboles Yahoo Finance. Pour ajouter tes propres valeurs, utilise plutôt config.json.",
   "indices": [
-    ["^FCHI", "CAC 40 (Paris)"], ["^SBF120", "SBF 120 (Paris)"], ["^STOXX50E", "Euro Stoxx 50"], ["^GDAXI", "DAX (Francfort)"],
+    ["^FCHI", "CAC 40 (Paris)"], ["^STOXX50E", "Euro Stoxx 50"], ["^GDAXI", "DAX (Francfort)"],
     ["^FTSE", "FTSE 100 (Londres)"], ["^AEX", "AEX (Amsterdam)"], ["^IBEX", "IBEX 35 (Madrid)"], ["^SSMI", "SMI (Zurich)"],
     ["^GSPC", "S&P 500 (New York)"], ["^DJI", "Dow Jones (New York)"], ["^IXIC", "Nasdaq Composite"], ["^NDX", "Nasdaq 100"],
     ["^N225", "Nikkei 225 (Tokyo)"], ["^HSI", "Hang Seng (Hong Kong)"], ["000001.SS", "Shanghai Composite"],
@@ -27,7 +27,7 @@
     ],
     "Europe": [
       ["ASML.AS", "ASML"], ["SAP.DE", "SAP"], ["SIE.DE", "Siemens"], ["ALV.DE", "Allianz"], ["DTE.DE", "Deutsche Telekom"],
-      ["RHM.DE", "Rheinmetall"], ["NESN.SW", "Nestlé"], ["NOVN.SW", "Novartis"], ["ROG.SW", "Roche"], ["NOVO-B.CO", "Novo Nordisk"],
+      ["RHM.DE", "Rheinmetall"], ["NESN.SW", "Nestlé"], ["NOVN.SW", "Novartis"], ["NOVO-B.CO", "Novo Nordisk"],
       ["AZN.L", "AstraZeneca"], ["SHEL.L", "Shell"], ["HSBA.L", "HSBC"], ["ULVR.L", "Unilever"], ["RR.L", "Rolls-Royce"],
       ["ITX.MC", "Inditex"], ["SAN.MC", "Santander"], ["ENEL.MI", "Enel"], ["ISP.MI", "Intesa Sanpaolo"], ["RACE.MI", "Ferrari"],
       ["ADYEN.AS", "Adyen"], ["INGA.AS", "ING"], ["ABI.BR", "AB InBev"]
