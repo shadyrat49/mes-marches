@@ -1,6 +1,6 @@
 // Mes marchés : fonctionne hors ligne avec les dernières données vues.
 // Données (data/*.json) : réseau d'abord, copie locale si pas de réseau. Application : copie locale d'abord.
-const CACHE = "mes-marches-v2";
+const CACHE = "mes-marches-v3";
 const COQUILLE = ["./", "index.html", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", e => {

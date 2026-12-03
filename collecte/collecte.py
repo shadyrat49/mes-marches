@@ -1,21 +1,22 @@
 """Collecte des données avec OpenBB 5.0.0, lancée chaque soir par GitHub Actions.
 
-Écrit des fichiers JSON dans docs/data/, que l'application lit :
-  meta.json         date de mise à jour, contenu de chaque section, état de chaque source
-  bce.json          taux directeurs de la BCE (BCE)
-  eurusd.json       cours EUR/USD de référence sur un an (BCE)
-  change.json       cours de référence BCE de chaque devise utilisée (1 EUR = x devise), pour convertir en euros
-  actifs/XXXX.json  un fichier par indice, crypto ou action : cours sur la période, statistiques, comptes annuels
+Ce qui est suivi : le catalogue (collecte/catalogue.json, ~150 indices, cryptos et actions) plus tes ajouts (config.json).
+Dans l'application, tu choisis tes favoris parmi tout ça avec l'étoile.
+
+Fichiers écrits dans docs/data/ (lus par l'application) :
+  meta.json         date de mise à jour, favoris par défaut, compteurs, sources en échec
+  resume.json       une ligne par valeur (dernier cours, variations, mini-courbe) : les listes de l'appli
+  actifs/XXXX.json  le détail d'une valeur (cours sur la période, statistiques, comptes annuels), chargé à la demande
+  bce.json, eurusd.json, change.json   zone euro et cours BCE des devises (conversion en euros)
+  diagnostic.json   colonnes reçues des sources, pour corriger un champ manquant
 
 Sources (toutes via OpenBB) :
-  indices mondiaux    Yahoo Finance (module officiel openbb-yfinance)
+  indices             Yahoo Finance (module officiel openbb-yfinance)
   cryptos             Yahoo Finance, Nasdaq en secours
   actions américaines cours Nasdaq (Yahoo en secours), comptes SEC (Yahoo en secours)
-  actions du monde    Yahoo Finance (cours, nom, devise, comptes)
-Yahoo Finance n'est pas une source officielle : il peut refuser des requêtes venant de serveurs de cloud.
-
-Si une source ne répond pas, le fichier de la veille est gardé et meta.json note l'erreur.
-La liste suivie est dans config.json, à la racine du dépôt.
+  autres actions      Yahoo Finance
+Les comptes annuels changent peu : ils sont rafraîchis une fois par semaine, au plus COMPTES_PAR_SOIR par soir.
+Si une source ne répond pas, les données de la veille sont gardées.
 Lancer en local : pip install -r collecte/requirements.txt  puis  python collecte/collecte.py
 """
 import json
@@ -28,24 +29,17 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parent.parent
 DATA = RACINE / "docs" / "data"
 CONFIG = RACINE / "config.json"
-MAX_PAR_SECTION = 15
+CATALOGUE = Path(__file__).resolve().parent / "catalogue.json"
+MAX_AJOUTS = 30
+COMPTES_PAR_SOIR = 45
+COMPTES_AGE_MAX = timedelta(days=7)
 SYMBOLE_OK = re.compile(r"^\^?[A-Z0-9][A-Z0-9.\-=]{0,14}$")
-SECTIONS = ("indices", "cryptos", "actions_us", "actions_monde")
 
-NOMS_INDICES = {
-    "^FCHI": "CAC 40 (Paris)", "^SBF120": "SBF 120 (Paris)", "^STOXX50E": "Euro Stoxx 50", "^STOXX": "Stoxx Europe 600",
-    "^GDAXI": "DAX (Francfort)", "^FTSE": "FTSE 100 (Londres)", "^AEX": "AEX (Amsterdam)", "^IBEX": "IBEX 35 (Madrid)",
-    "FTSEMIB.MI": "FTSE MIB (Milan)", "^SSMI": "SMI (Zurich)", "^BFX": "BEL 20 (Bruxelles)", "^GSPC": "S&P 500 (New York)",
-    "^DJI": "Dow Jones (New York)", "^IXIC": "Nasdaq Composite", "^NDX": "Nasdaq 100", "^RUT": "Russell 2000",
-    "^GSPTSE": "S&P/TSX (Toronto)", "^BVSP": "Bovespa (São Paulo)", "^N225": "Nikkei 225 (Tokyo)",
-    "^HSI": "Hang Seng (Hong Kong)", "000001.SS": "Shanghai Composite", "^KS11": "KOSPI (Séoul)",
-    "^BSESN": "Sensex (Bombay)", "^NSEI": "Nifty 50 (Inde)", "^AXJO": "S&P/ASX 200 (Sydney)", "^TWII": "Taiex (Taïwan)",
-    "^VIX": "VIX (volatilité S&P 500)",
-}
-NOMS_CRYPTOS = {"BTC": "Bitcoin", "ETH": "Ethereum", "SOL": "Solana", "XRP": "XRP", "BNB": "BNB", "ADA": "Cardano",
-                "DOGE": "Dogecoin", "AVAX": "Avalanche", "DOT": "Polkadot", "LINK": "Chainlink", "LTC": "Litecoin",
-                "TRX": "Tron", "TON": "Toncoin", "USDT": "Tether", "USDC": "USD Coin"}
-# Yahoo donne certaines cotations en centièmes de devise
+DEVISE_SUFFIXE = {".PA": "EUR", ".AS": "EUR", ".DE": "EUR", ".F": "EUR", ".MI": "EUR", ".MC": "EUR", ".BR": "EUR", ".LS": "EUR",
+                  ".VI": "EUR", ".HE": "EUR", ".IR": "EUR", ".SW": "CHF", ".L": "GBp", ".CO": "DKK", ".ST": "SEK", ".OL": "NOK",
+                  ".T": "JPY", ".HK": "HKD", ".KS": "KRW", ".KQ": "KRW", ".NS": "INR", ".BO": "INR", ".TO": "CAD", ".V": "CAD",
+                  ".TW": "TWD", ".SS": "CNY", ".SZ": "CNY", ".AX": "AUD", ".SA": "BRL", ".MX": "MXN", ".SI": "SGD"}
+EUROPE = {"EUR", "CHF", "GBp", "DKK", "SEK", "NOK"}
 SOUS_UNITES = {"GBp": ("GBP", 100), "GBX": ("GBP", 100), "ZAc": ("ZAR", 100), "ILA": ("ILS", 100)}
 
 
@@ -63,7 +57,6 @@ def num(x, nd=4):
 
 
 def prix_nd(x):
-    """Décimales selon le niveau : 0,1234 $ pour une petite crypto, 2 décimales sinon."""
     return 6 if abs(x) < 1 else 4 if abs(x) < 100 else 2
 
 
@@ -85,33 +78,76 @@ def ecrire_json(chemin, contenu):
     tmp.replace(chemin)
 
 
+def suffixe(sym):
+    i = sym.rfind(".")
+    return sym[i:] if i > 0 else ""
+
+
+def est_us(sym):
+    return suffixe(sym) == ""
+
+
 def identifiant(categorie, sym):
-    """Nom de fichier sans caractère spécial : ^FCHI -> IDX_FCHI, BTC -> CRYPTO_BTC, MC.PA -> MC.PA."""
     base = sym.replace("^", "").replace("=", "_")
     return {"indices": f"IDX_{base}", "cryptos": f"CRYPTO_{base}"}.get(categorie, base)
 
 
-def lire_config():
+def region_par_defaut(sym):
+    suf = suffixe(sym)
+    if suf == "":
+        return "États-Unis"
+    if suf == ".PA":
+        return "France"
+    return "Europe" if DEVISE_SUFFIXE.get(suf) in EUROPE else "Asie et autres"
+
+
+def nettoyer(sym, categorie):
+    s = str(sym).strip().upper()
+    if categorie == "cryptos":
+        s = re.sub(r"-(USD|EUR)$", "", s)
+    return s if SYMBOLE_OK.match(s) else None
+
+
+def univers():
+    """Catalogue + ajouts de config.json, sans doublon. Renvoie (liste de valeurs, favoris par défaut, jours)."""
+    cat = lire_json(CATALOGUE, {}) or {}
     cfg = lire_json(CONFIG, {}) or {}
-    if "actions" in cfg and "actions_us" not in cfg:          # ancien format
-        cfg["actions_us"] = cfg["actions"]
-    out, vus = {}, set()
-    for sec in SECTIONS:
-        liste = []
-        for s in cfg.get(sec, []) or []:
-            s = str(s).strip().upper()
-            if sec == "cryptos":
-                s = re.sub(r"-(USD|EUR)$", "", s)
-            if not SYMBOLE_OK.match(s) or (sec, s) in vus:
-                print(f"[{sec}] symbole ignoré (format invalide ou doublon) : {s!r}")
-                continue
-            vus.add((sec, s))
-            liste.append(s)
-        if len(liste) > MAX_PAR_SECTION:
-            print(f"[{sec}] plus de {MAX_PAR_SECTION} symboles : seuls les {MAX_PAR_SECTION} premiers sont gardés.")
-        out[sec] = liste[:MAX_PAR_SECTION]
+    valeurs, vus = [], set()
+
+    def ajouter(categorie, sym, nom=None, region=None, source="catalogue"):
+        s = nettoyer(sym, categorie)
+        if not s:
+            print(f"[{source}] symbole ignoré (format invalide) : {sym!r}")
+            return
+        ident = identifiant(categorie, s)
+        if ident in vus:
+            return
+        vus.add(ident)
+        valeurs.append({"id": ident, "symbole": s, "categorie": categorie, "nom": nom,
+                        "region": region or ({"indices": "Indices", "cryptos": "Cryptos"}.get(categorie) or region_par_defaut(s))})
+
+    for s, nom in cat.get("indices", []):
+        ajouter("indices", s, nom)
+    for s, nom in cat.get("cryptos", []):
+        ajouter("cryptos", s, nom)
+    for region, liste in (cat.get("actions") or {}).items():
+        for s, nom in liste:
+            ajouter("actions", s, nom, region)
+    # ajouts personnels ; anciennes clés acceptées
+    ajouts = {"indices": cfg.get("indices", []), "cryptos": cfg.get("cryptos", []),
+              "actions": list(cfg.get("actions", [])) + list(cfg.get("actions_us", [])) + list(cfg.get("actions_monde", []))}
+    for categorie, liste in ajouts.items():
+        for s in (liste or [])[:MAX_AJOUTS]:
+            ajouter(categorie, s, source="config.json")
+    favoris = []
+    for s in cfg.get("favoris_par_defaut", []) or []:
+        s = str(s).strip().upper()
+        categorie = "indices" if s.startswith("^") else ("cryptos" if any(v["categorie"] == "cryptos" and v["symbole"] == s for v in valeurs) else "actions")
+        ident = identifiant(categorie, nettoyer(s, categorie) or s)
+        if ident in vus:
+            favoris.append(ident)
     jours = int(cfg.get("jours_historique", 365))
-    return out, max(120, min(jours, 1825))
+    return valeurs, favoris, max(120, min(jours, 1825))
 
 
 def tableau(resultat):
@@ -124,11 +160,10 @@ def tableau(resultat):
 
 
 def premier_qui_marche(essais):
-    """essais = [(nom de la source, fonction)] ; renvoie (résultat, source) du premier qui répond."""
     erreurs = []
     for nom, f in essais:
         try:
-            return f(), nom
+            return f()
         except Exception as e:
             erreurs.append(f"{nom}: {type(e).__name__}: {str(e).strip()[:150]}")
     raise RuntimeError(" | ".join(erreurs))
@@ -170,14 +205,12 @@ def collecter_eurusd(obb, aujourdhui):
         raise ValueError("moins de 2 cours")
     c = df["close"]
     return {"dernier": num(c.iloc[-1]), "date": jour(df["date"].iloc[-1].date()), "var_1an": num(c.iloc[-1] / c.iloc[0] - 1),
-            "min": num(c.min()), "max": num(c.max()),
-            "serie": [[jour(d.date()), num(v)] for d, v in zip(df["date"], c)],
+            "min": num(c.min()), "max": num(c.max()), "serie": [[jour(d.date()), num(v)] for d, v in zip(df["date"], c)],
             "source": "BCE, cours de référence (via OpenBB obb.ecb.exchange_rates)"}
 
 
 # ---------------------------------------------------------------- cours
 def stats_prix(dates, closes, jours_an):
-    """Variation, volatilité annualisée et pire baisse depuis un plus haut, sur des cours de clôture."""
     n = len(closes)
     rend = [math.log(closes[i] / closes[i - 1]) for i in range(1, n) if closes[i - 1] > 0 and closes[i] > 0]
     moy = sum(rend) / len(rend) if rend else 0.0
@@ -189,7 +222,7 @@ def stats_prix(dates, closes, jours_an):
     fin = date.fromisoformat(dates[-1])
     i3 = next((i for i, d in enumerate(dates) if date.fromisoformat(d) >= fin - timedelta(days=91)), 0)
     return {"var_periode": num(closes[-1] / closes[0] - 1), "var_3mois": num(closes[-1] / closes[i3] - 1),
-            "volatilite": num(vol), "pire_baisse": num(pire)}
+            "var_jour": num(closes[-1] / closes[-2] - 1) if n > 1 else None, "volatilite": num(vol), "pire_baisse": num(pire)}
 
 
 def mettre_en_forme_prix(resultat, source, jours_an):
@@ -207,39 +240,25 @@ def mettre_en_forme_prix(resultat, source, jours_an):
             **stats_prix(dates, closes, jours_an), "serie": [[d, num(c, nd)] for d, c in zip(dates, closes)], "source": source}
 
 
-def prix_indice(obb, sym, debut):
-    return mettre_en_forme_prix(obb.yfinance.index.price.historical(symbol=sym, start_date=debut),
-                                "Yahoo Finance (via OpenBB obb.yfinance.index.price.historical)", 252)
-
-
-def prix_crypto(obb, sym, debut):
-    return premier_qui_marche([
-        ("Yahoo", lambda: mettre_en_forme_prix(obb.yfinance.crypto.price.historical(symbol=f"{sym}-USD", start_date=debut),
-                                               "Yahoo Finance (via OpenBB obb.yfinance.crypto.price.historical)", 365)),
-        ("Nasdaq", lambda: mettre_en_forme_prix(obb.nasdaq.crypto.historical(symbol=sym, start_date=debut),
-                                                "Nasdaq (via OpenBB obb.nasdaq.crypto.historical)", 365)),
-    ])[0]
-
-
-def prix_action_us(obb, sym, debut):
-    return premier_qui_marche([
-        ("Nasdaq", lambda: mettre_en_forme_prix(obb.nasdaq.equity.historical(symbol=sym, start_date=debut),
-                                                "Nasdaq (via OpenBB obb.nasdaq.equity.historical)", 252)),
-        ("Yahoo", lambda: mettre_en_forme_prix(obb.yfinance.equity.price.historical(symbol=sym, start_date=debut),
-                                               "Yahoo Finance (via OpenBB obb.yfinance.equity.price.historical)", 252)),
-    ])[0]
-
-
-def prix_action_monde(obb, sym, debut):
-    return mettre_en_forme_prix(obb.yfinance.equity.price.historical(symbol=sym, start_date=debut),
-                                "Yahoo Finance (via OpenBB obb.yfinance.equity.price.historical)", 252)
+def prix(obb, v, debut):
+    s, cat = v["symbole"], v["categorie"]
+    yf = lambda f, sym, src: (lambda: mettre_en_forme_prix(f(symbol=sym, start_date=debut), f"Yahoo Finance (via OpenBB {src})", 365 if cat == "cryptos" else 252))
+    if cat == "indices":
+        return yf(obb.yfinance.index.price.historical, s, "obb.yfinance.index.price.historical")()
+    if cat == "cryptos":
+        return premier_qui_marche([
+            ("Yahoo", yf(obb.yfinance.crypto.price.historical, f"{s}-USD", "obb.yfinance.crypto.price.historical")),
+            ("Nasdaq", lambda: mettre_en_forme_prix(obb.nasdaq.crypto.historical(symbol=s, start_date=debut), "Nasdaq (via OpenBB obb.nasdaq.crypto.historical)", 365))])
+    if est_us(s):
+        return premier_qui_marche([
+            ("Nasdaq", lambda: mettre_en_forme_prix(obb.nasdaq.equity.historical(symbol=s, start_date=debut), "Nasdaq (via OpenBB obb.nasdaq.equity.historical)", 252)),
+            ("Yahoo", yf(obb.yfinance.equity.price.historical, s, "obb.yfinance.equity.price.historical"))])
+    return yf(obb.yfinance.equity.price.historical, s, "obb.yfinance.equity.price.historical")()
 
 
 def info_yahoo(obb, sym):
-    """Nom et devise de cotation d'après Yahoo ; (None, None) si indisponible."""
     try:
-        df = tableau(obb.yfinance.equity.price.quote(symbol=sym))
-        r = df.iloc[0]
+        r = tableau(obb.yfinance.equity.price.quote(symbol=sym)).iloc[0]
         return (str(r.get("name")) if r.get("name") else None), (str(r.get("currency")) if r.get("currency") else None)
     except Exception:
         return None, None
@@ -255,21 +274,34 @@ def nom_nasdaq(obb, sym):
 
 
 # ---------------------------------------------------------------- comptes
-def mettre_en_forme_comptes(df, source, devise_defaut):
+DIAGNOSTIC = {}
+BPA = ("diluted_eps", "diluted_earnings_per_share", "basic_eps", "basic_earnings_per_share", "eps_diluted", "eps")
+ACTIONS_DILUEES = ("weighted_average_diluted_shares_outstanding", "diluted_average_shares", "weighted_average_basic_shares_outstanding",
+                   "basic_average_shares", "weighted_average_diluted_shares", "diluted_shares_outstanding")
+RESULTAT_ACTIONNAIRES = ("net_income_attributable_to_common_shareholders", "net_income_common_stockholders", "net_income_to_common", "net_income")
+
+
+def mettre_en_forme_comptes(df, source, devise_defaut, cle_diag):
     import pandas as pd
     if df.empty:
         raise ValueError("aucun exercice")
+    DIAGNOSTIC.setdefault(cle_diag, sorted(map(str, df.columns)))
     df = df.copy()
     df["period_ending"] = pd.to_datetime(df["period_ending"])
     df = df.sort_values("period_ending").tail(4)
-    col = lambda r, *noms: next((r.get(c) for c in noms if c in r and num(r.get(c)) is not None), None)
+    col = lambda r, noms: next((r.get(c) for c in noms if c in r and num(r.get(c)) is not None), None)
     lignes = []
     for _, r in df.iterrows():
-        ca, rn = num(col(r, "total_revenue", "operating_revenue"), 0), num(col(r, "net_income", "net_income_common_stockholders"), 0)
+        ca = num(col(r, ("total_revenue", "operating_revenue", "revenue")), 0)
+        rn = num(col(r, ("net_income", "net_income_common_stockholders", "consolidated_net_income")), 0)
+        bpa, calcule = num(col(r, BPA), 2), False
+        if bpa is None:                           # pas de BPA publié : résultat des actionnaires / nombre moyen d'actions
+            res, nb = num(col(r, RESULTAT_ACTIONNAIRES), 0), num(col(r, ACTIONS_DILUEES), 0)
+            if res is not None and nb:
+                bpa, calcule = num(res / nb, 2), True
         fy = num(r.get("fiscal_year"))
-        lignes.append({"exercice": int(fy) if fy is not None else int(r["period_ending"].year),
-                       "cloture": jour(r["period_ending"].date()),
-                       "ca": ca, "resultat_net": rn, "bpa_dilue": num(col(r, "diluted_eps", "diluted_earnings_per_share"), 2),
+        lignes.append({"exercice": int(fy) if fy is not None else int(r["period_ending"].year), "cloture": jour(r["period_ending"].date()),
+                       "ca": ca, "resultat_net": rn, "bpa_dilue": bpa, "bpa_calcule": calcule,
                        "marge_nette": num(rn / ca) if ca and rn is not None else None,
                        "devise": r.get("reported_currency") or devise_defaut})
     if all(l["ca"] is None and l["resultat_net"] is None for l in lignes):
@@ -277,150 +309,172 @@ def mettre_en_forme_comptes(df, source, devise_defaut):
     for i, l in enumerate(lignes):
         a = lignes[i - 1]["ca"] if i else None
         l["croissance_ca"] = num(l["ca"] / a - 1) if a and l["ca"] is not None else None
-    return {"exercices": lignes, "source": source}
+    return {"exercices": lignes, "source": source, "maj": maintenant()}
 
 
-def comptes_sec(obb, sym):
-    return mettre_en_forme_comptes(tableau(obb.sec.income_statement(symbol=sym, period="annual", limit=4)),
-                                   "SEC, rapports annuels 10-K (via OpenBB obb.sec.income_statement)", "USD")
+def comptes(obb, v):
+    s = v["symbole"]
+    yahoo = lambda dev: mettre_en_forme_comptes(tableau(obb.yfinance.equity.fundamental.income(symbol=s, period="annual", limit=4)),
+                                                "Yahoo Finance (via OpenBB obb.yfinance.equity.fundamental.income)", dev, "yahoo_income")
+    if est_us(s):
+        return premier_qui_marche([
+            ("SEC", lambda: mettre_en_forme_comptes(tableau(obb.sec.income_statement(symbol=s, period="annual", limit=4)),
+                                                    "SEC, rapports annuels (via OpenBB obb.sec.income_statement)", "USD", "sec_income")),
+            ("Yahoo", lambda: yahoo("USD"))])
+    return yahoo(None)                            # Yahoo ne précise pas la devise de publication
 
 
-def comptes_yahoo(obb, sym, devise):
-    # Yahoo ne précise pas la devise de publication : null = « devise de publication de la société »
-    return mettre_en_forme_comptes(tableau(obb.yfinance.equity.fundamental.income(symbol=sym, period="annual", limit=4)),
-                                   "Yahoo Finance (via OpenBB obb.yfinance.equity.fundamental.income)", devise)
+def comptes_a_rafraichir(valeurs, anciens, aujourdhui_dt, prioritaires=()):
+    """Les actions dont les comptes manquent ou datent de plus d'une semaine, au plus COMPTES_PAR_SOIR.
+    Ordre : favoris par défaut sans comptes, puis valeurs sans comptes, puis les comptes les plus anciens."""
+    candidats = []
+    for v in valeurs:
+        if v["categorie"] != "actions":
+            continue
+        c = (anciens.get(v["id"]) or {}).get("comptes")
+        if not c:
+            rang, age = (0 if v["id"] in prioritaires else 1), timedelta(days=99_999)
+        else:
+            try:
+                rang, age = 2, aujourdhui_dt - datetime.fromisoformat(c["maj"].replace("Z", "+00:00"))
+            except (KeyError, ValueError, AttributeError):
+                rang, age = 2, timedelta(days=10_000)          # comptes d'une ancienne version, sans date
+        if age > COMPTES_AGE_MAX:
+            candidats.append((rang, -age.total_seconds(), v["id"]))
+    candidats.sort()
+    return {i for _, _, i in candidats[:COMPTES_PAR_SOIR]}
 
 
 # ---------------------------------------------------------------- orchestration
-def etat_ok(source=None):
-    return {"ok": True, "maj": maintenant(), "erreur": None, "source": source}
-
-
-def etat_erreur(precedent, e):
-    return {"ok": False, "maj": (precedent or {}).get("maj"), "erreur": f"{type(e).__name__}: {str(e).strip()[:300]}"}
-
-
-def essayer(nom, fonction, precedent):
-    try:
-        res = fonction()
-        return res, etat_ok(res.get("source") if isinstance(res, dict) else None)
-    except Exception as e:
-        print(f"[{nom}] échec : {type(e).__name__}: {str(e).strip()[:300]}")
-        return None, etat_erreur(precedent, e)
-
-
 def devise_base(dev):
-    """('GBp' -> ('GBP', 100)) : devise ISO et diviseur pour passer en unités."""
     if not dev:
         return None, 1
     return SOUS_UNITES.get(dev, (dev.upper(), 1))
 
 
-def collecter_actif(obb, cat, sym, debut, avant, avant_etat):
-    """Un indice, une crypto ou une action. Garde la partie de la veille qui n'a pas pu être mise à jour."""
-    nom, devise = None, None
+def mini_courbe(serie, n=60):
+    if not serie:
+        return []
+    pas = max(1, len(serie) // n)
+    pts = [p[1] for p in serie[::pas]]
+    if pts[-1] != serie[-1][1]:
+        pts.append(serie[-1][1])
+    return pts
+
+
+def collecter_valeur(obb, v, debut, avant, faire_comptes):
+    s, cat = v["symbole"], v["categorie"]
+    nom, devise = v.get("nom") or avant.get("nom"), avant.get("devise")
+    if cat == "cryptos":
+        devise = "USD"
+    elif cat == "actions":
+        devise = "USD" if est_us(s) else DEVISE_SUFFIXE.get(suffixe(s)) or devise
+    if (not nom or (cat == "actions" and not devise)) and cat != "cryptos":       # valeur ajoutée hors catalogue
+        if cat == "actions" and est_us(s):
+            nom = nom or nom_nasdaq(obb, s)
+        else:
+            n2, d2 = info_yahoo(obb, s)
+            nom, devise = nom or n2, devise or (d2 if cat == "actions" else None)
     if cat == "indices":
-        nom, devise = NOMS_INDICES.get(sym), None
-        f_prix, f_comptes = (lambda: prix_indice(obb, sym, debut)), None
-    elif cat == "cryptos":
-        nom, devise = NOMS_CRYPTOS.get(sym, sym), "USD"
-        f_prix, f_comptes = (lambda: prix_crypto(obb, sym, debut)), None
-    elif cat == "actions_us":
-        nom, devise = nom_nasdaq(obb, sym), "USD"
-        f_prix = lambda: prix_action_us(obb, sym, debut)
-        f_comptes = lambda: premier_qui_marche([("SEC", lambda: comptes_sec(obb, sym)), ("Yahoo", lambda: comptes_yahoo(obb, sym, "USD"))])[0]
-    else:
-        nom, devise = info_yahoo(obb, sym)
-        devise = devise or avant.get("devise")
-        f_prix = lambda: prix_action_monde(obb, sym, debut)
-        f_comptes = lambda: comptes_yahoo(obb, sym, None)
-    if cat == "indices" and not nom:
-        nom = info_yahoo(obb, sym)[0]
-    prix, e_prix = essayer(f"{sym} cours", f_prix, avant_etat.get("prix"))
-    etats = {"prix": e_prix}
-    comptes = None
-    if f_comptes:
-        comptes, etats["comptes"] = essayer(f"{sym} comptes", f_comptes, avant_etat.get("comptes"))
+        devise = None
+    etats = {}
+    try:
+        p = prix(obb, v, debut)
+        etats["prix"] = {"ok": True, "source": p["source"].split(" (")[0]}
+    except Exception as e:
+        p = avant.get("prix")
+        etats["prix"] = {"ok": False, "erreur": f"{type(e).__name__}: {str(e).strip()[:240]}", "depuis": (p or {}).get("date")}
+        print(f"[{s} cours] échec : {etats['prix']['erreur']}")
+    c = avant.get("comptes") if cat == "actions" else None
+    if faire_comptes:
+        try:
+            c = comptes(obb, v)
+            etats["comptes"] = {"ok": True}
+        except Exception as e:
+            etats["comptes"] = {"ok": False, "erreur": f"{type(e).__name__}: {str(e).strip()[:240]}"}
+            print(f"[{s} comptes] échec : {etats['comptes']['erreur']}")
     iso, diviseur = devise_base(devise)
-    contenu = {"id": identifiant(cat, sym), "symbole": sym, "categorie": cat, "nom": nom or avant.get("nom"),
-               "devise": devise, "devise_iso": iso, "diviseur": diviseur,
-               "prix": prix if prix is not None else avant.get("prix"),
-               "comptes": comptes if comptes is not None else (avant.get("comptes") if f_comptes else None)}
+    contenu = {**v, "nom": nom or s, "devise": devise, "devise_iso": iso, "diviseur": diviseur, "prix": p, "comptes": c}
     return contenu, etats
 
 
-def collecter(obb, aujourdhui=None):
+def collecter(obb, aujourdhui=None, maintenant_dt=None):
     aujourdhui = aujourdhui or date.today()
-    config, jours = lire_config()
+    maintenant_dt = maintenant_dt or datetime.now(timezone.utc)
+    valeurs, favoris, jours = univers()
     debut = aujourdhui - timedelta(days=jours)
-    ancien = lire_json(DATA / "meta.json", {}) or {}
-    ancien_src = ancien.get("sources", {})
-    sources, sections, devises = {}, {}, set()
-
+    ancien_meta = lire_json(DATA / "meta.json", {}) or {}
+    zone = {}
     for nom, fonction in (("bce", lambda: collecter_bce(obb, aujourdhui)), ("eurusd", lambda: collecter_eurusd(obb, aujourdhui))):
-        res, etat = essayer(nom, fonction, ancien_src.get(nom))
-        if res is not None:
-            ecrire_json(DATA / f"{nom}.json", res)
-        sources[nom] = etat
+        try:
+            ecrire_json(DATA / f"{nom}.json", fonction())
+            zone[nom] = {"ok": True, "maj": maintenant()}
+        except Exception as e:
+            zone[nom] = {"ok": False, "maj": (ancien_meta.get("zone", {}).get(nom) or {}).get("maj"), "erreur": f"{type(e).__name__}: {str(e).strip()[:240]}"}
+            print(f"[{nom}] échec : {zone[nom]['erreur']}")
 
-    for cat in SECTIONS:
-        sections[cat] = []
-        for sym in config[cat]:
-            ident = identifiant(cat, sym)
-            chemin = DATA / "actifs" / f"{ident}.json"
-            avant = lire_json(chemin, {}) or {}
-            contenu, etats = collecter_actif(obb, cat, sym, debut, avant, ancien_src.get(ident, {}))
-            if contenu["prix"] is not None or contenu["comptes"] is not None:
-                ecrire_json(chemin, contenu)
-            sources[ident] = etats
-            sections[cat].append(ident)
-            if contenu["devise_iso"] and contenu["devise_iso"] != "EUR":
-                devises.add(contenu["devise_iso"])
+    anciens = {v["id"]: lire_json(DATA / "actifs" / f"{v['id']}.json", {}) or {} for v in valeurs}
+    a_rafraichir = comptes_a_rafraichir(valeurs, anciens, maintenant_dt, set(favoris))
+    resume, echecs, devises = [], [], set()
+    for i, v in enumerate(valeurs, 1):
+        contenu, etats = collecter_valeur(obb, v, debut, anciens[v["id"]], v["id"] in a_rafraichir)
+        p = contenu["prix"]
+        if p is not None or contenu["comptes"] is not None:
+            ecrire_json(DATA / "actifs" / f"{v['id']}.json", contenu)
+        if not etats["prix"]["ok"]:
+            echecs.append({"id": v["id"], "partie": "cours", "erreur": etats["prix"]["erreur"]})
+        if etats.get("comptes") and not etats["comptes"]["ok"]:
+            echecs.append({"id": v["id"], "partie": "comptes", "erreur": etats["comptes"]["erreur"]})
+        if contenu["devise_iso"] and contenu["devise_iso"] != "EUR":
+            devises.add(contenu["devise_iso"])
+        resume.append({"id": v["id"], "symbole": v["symbole"], "nom": contenu["nom"], "categorie": v["categorie"], "region": v["region"],
+                       "devise": contenu["devise"], "devise_iso": contenu["devise_iso"], "diviseur": contenu["diviseur"],
+                       "dernier": p["dernier"] if p else None, "date": p["date"] if p else None,
+                       "var_jour": p.get("var_jour") if p else None, "var_periode": p["var_periode"] if p else None,
+                       "courbe": mini_courbe(p["serie"]) if p else [], "ok": etats["prix"]["ok"],
+                       "a_comptes": bool(contenu["comptes"])})
+        if i % 25 == 0:
+            print(f"... {i}/{len(valeurs)} valeurs")
 
-    # cours BCE de chaque devise utilisée, pour afficher l'équivalent en euros
     change = lire_json(DATA / "change.json", {}) or {}
-    taux, erreurs = dict(change.get("taux", {})), []
+    taux, erreurs_fx = dict(change.get("taux", {})), []
     for dev in sorted(devises | {"USD"}):
         try:
             df = serie_bce(obb, dev, aujourdhui - timedelta(days=10))
             taux[dev] = {"taux": num(df["close"].iloc[-1], 6), "date": jour(df["date"].iloc[-1].date())}
         except Exception as e:
-            erreurs.append(f"{dev}: {type(e).__name__}: {str(e).strip()[:120]}")
+            erreurs_fx.append(f"{dev}: {type(e).__name__}: {str(e).strip()[:120]}")
+            print(f"[change {dev}] échec : {erreurs_fx[-1]}")
     if taux:
         ecrire_json(DATA / "change.json", {"taux": taux, "source": "BCE, cours de référence (1 EUR = x devise)"})
-    total = len(devises | {"USD"})
-    for e in erreurs:
-        print(f"[change] échec : {e}")
-    if not erreurs:
-        sources["change"] = etat_ok()
-    elif len(erreurs) < total:                    # partiel : les devises en échec gardent leur cours précédent
-        sources["change"] = {**etat_ok(), "erreur": " | ".join(erreurs)}
-    else:
-        sources["change"] = etat_erreur(ancien_src.get("change"), RuntimeError(" | ".join(erreurs)))
+    zone["change"] = {"ok": len(erreurs_fx) < len(devises | {"USD"}), "erreur": " | ".join(erreurs_fx) or None}
 
-    meta = {"genere": maintenant(), "sections": sections, "jours_historique": jours, "sources": sources,
+    ecrire_json(DATA / "resume.json", resume)
+    ecrire_json(DATA / "diagnostic.json", {"genere": maintenant(), "colonnes": DIAGNOSTIC})
+    gardes = {f"{v['id']}.json" for v in valeurs}            # valeurs retirées du catalogue ou de config.json
+    for f in (DATA / "actifs").glob("*.json"):
+        if f.name not in gardes:
+            f.unlink()
+    ok = sum(1 for r in resume if r["ok"])
+    meta = {"genere": maintenant(), "jours_historique": jours, "favoris_defaut": favoris, "zone": zone,
+            "nb_valeurs": len(resume), "nb_cours_ok": ok, "comptes_rafraichis": len(a_rafraichir), "echecs": echecs,
             "outil": "OpenBB Open Data Platform 5.0.0 + openbb-yfinance 2.1.0"}
     ecrire_json(DATA / "meta.json", meta)
     return meta
-
-
-def parties(meta):
-    for v in meta.get("sources", {}).values():
-        yield from ([v] if "ok" in v else list(v.values()))
 
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if "--verifier" in argv:                     # étape finale du workflow : rouge si rien n'a répondu
         meta = lire_json(DATA / "meta.json", {}) or {}
-        n = sum(1 for p in parties(meta) if p.get("ok"))
-        print(f"{n} source(s) ont répondu lors de la dernière collecte ({meta.get('genere')}).")
+        n = meta.get("nb_cours_ok", 0) + sum(1 for z in meta.get("zone", {}).values() if z.get("ok"))
+        print(f"{meta.get('nb_cours_ok', 0)}/{meta.get('nb_valeurs', 0)} cours à jour, collecte du {meta.get('genere')}.")
         return 0 if n else 1
     print("Chargement d'OpenBB...")
     from openbb import obb
     meta = collecter(obb)
-    p = list(parties(meta))
-    print(f"Terminé : {sum(1 for x in p if x.get('ok'))}/{len(p)} sources ont répondu. Données dans {DATA}")
+    print(f"Terminé : {meta['nb_cours_ok']}/{meta['nb_valeurs']} cours à jour, {meta['comptes_rafraichis']} comptes rafraîchis, "
+          f"{len(meta['echecs'])} échec(s). Données dans {DATA}")
     return 0
 
 

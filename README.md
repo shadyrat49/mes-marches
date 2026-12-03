@@ -61,46 +61,46 @@ L'icône apparaît avec tes autres applications. L'appli s'ouvre en plein écran
 
 ## Utilisation
 
-**Changer ta liste :** sur GitHub, ouvre `config.json`, clique sur le crayon ✏️, modifie, puis **Commit changes**. La mise à jour se relance toute seule ; compte environ 5 minutes.
+**Les onglets** (en bas de l'écran) :
+- **Favoris** ★ : tes valeurs préférées, groupées en indices, cryptos et actions.
+- **Marchés** : EUR/USD, taux de la BCE et bourses mondiales.
+- **Actions** : environ 115 actions (France, Europe, États-Unis, Asie et autres), avec une recherche et un filtre par région.
+- **Cryptos** : les 20 principales cryptos, avec une recherche.
+
+**Choisir tes favoris :** touche l'étoile ☆ à côté d'une valeur, ou en haut de sa fiche. Touche-la de nouveau pour la retirer. Les favoris sont enregistrés sur ton téléphone. Si tu vides les données du navigateur ou réinstalles l'appli, tu repars des favoris par défaut.
+
+**Jour / 1 an :** le bouton en haut des listes choisit la variation affichée, sur la dernière séance ou sur un an.
+
+**En touchant une valeur**, tu obtiens sa fiche :
+- la courbe sur 1 mois, 3 mois, 6 mois ou 1 an (glisse le doigt pour lire le cours à une date) ;
+- la variation, la volatilité, la pire baisse et l'écart au plus haut ;
+- pour une action, les 4 derniers exercices annuels.
+
+Les prix en devise étrangère sont aussi donnés en euros, au cours de la BCE.
+
+**Une valeur manque ?** Le catalogue est dans `collecte/catalogue.json`. Pour tes ajouts, utilise plutôt `config.json` : le lien « modifier sur GitHub » en bas des onglets Actions et Cryptos l'ouvre directement. Ajoute le symbole Yahoo Finance dans la bonne liste, puis **Commit changes**. Il apparaît environ 5 minutes plus tard.
 
 ```json
-{
-  "indices": ["^FCHI", "^STOXX50E", "^GDAXI", "^FTSE", "^GSPC", "^IXIC", "^N225", "^HSI"],
-  "cryptos": ["BTC", "ETH", "SOL"],
-  "actions_us": ["AAPL", "MSFT", "NVDA"],
-  "actions_monde": ["MC.PA", "AIR.PA", "TTE.PA", "ASML.AS", "7203.T"],
-  "jours_historique": 365
-}
+"actions": ["SNOW", "BIC.PA", "VOW3.DE"],
+"cryptos": ["PEPE"],
+"indices": ["^MDAXI"]
 ```
 
-Garde les guillemets et les virgules ; 15 symboles au maximum par liste. Les symboles sont ceux de Yahoo Finance : cherche le nom sur finance.yahoo.com, le symbole est affiché à côté.
+Pour trouver un symbole, cherche le nom sur finance.yahoo.com. Les actions étrangères prennent le suffixe de leur Bourse :
+- `.PA` Paris ;
+- `.DE` Francfort ;
+- `.AS` Amsterdam ;
+- `.MI` Milan ;
+- `.MC` Madrid ;
+- `.L` Londres ;
+- `.SW` Zurich ;
+- `.T` Tokyo ;
+- `.HK` Hong Kong ;
+- `.TO` Toronto.
 
-- **indices** : `^FCHI` CAC 40, `^SBF120` SBF 120, `^STOXX50E` Euro Stoxx 50, `^GDAXI` DAX, `^FTSE` FTSE 100, `^AEX` AEX, `^IBEX` IBEX 35, `^SSMI` SMI, `^GSPC` S&P 500, `^DJI` Dow Jones, `^IXIC` Nasdaq, `^N225` Nikkei, `^HSI` Hang Seng, `000001.SS` Shanghai, `^BSESN` Sensex, `^BVSP` Bovespa.
-- **cryptos** : le code seul (`BTC`, `ETH`, `SOL`, `XRP`, `DOGE`…). Cours en dollars, converti en euros.
-- **actions_us** : le symbole américain (`AAPL`, `KO`, `TSLA`…). Cours Nasdaq et comptes SEC, avec Yahoo en secours.
-- **actions_monde** : le symbole suivi du suffixe de la Bourse.
-  - `.PA` Paris (MC.PA = LVMH) ;
-  - `.DE` Francfort ;
-  - `.AS` Amsterdam ;
-  - `.MI` Milan ;
-  - `.MC` Madrid ;
-  - `.BR` Bruxelles ;
-  - `.L` Londres ;
-  - `.SW` Zurich ;
-  - `.T` Tokyo (un numéro, ex. 7203.T = Toyota) ;
-  - `.HK` Hong Kong ;
-  - `.TO` Toronto.
+Les actions américaines n'ont pas de suffixe. Pour une crypto, mets le code seul (`PEPE`) ; pour un indice, garde le `^`. Tu peux faire jusqu'à 30 ajouts par liste.
 
-**Quand les données changent :** du lundi au vendredi vers 23h17, heure de Paris (0h17 en été), après la clôture de Wall Street. GitHub retarde parfois ces tâches de quelques minutes. Tu peux aussi relancer à la main depuis **Actions** → **Run workflow**. Dans l'appli, le bouton ⟳ recharge les dernières données publiées.
-
-**Ce que tu vois :**
-- **Accueil** : EUR/USD sur un an, taux de dépôt de la BCE sur 5 ans, puis tes listes (bourses mondiales, cryptos, actions) avec la variation sur un an. Chaque prix en devise étrangère est aussi donné en euros, au cours de la BCE.
-- **En touchant une ligne** :
-  - la courbe sur 1 mois, 3 mois, 6 mois ou 1 an (glisse le doigt pour lire le cours à une date) ;
-  - la variation, la volatilité, la pire baisse et l'écart au plus haut ;
-  - pour une action, les 4 derniers exercices annuels.
-
----
+**Quand les données changent :** du lundi au vendredi vers 23h17, heure de Paris (0h17 en été). Les comptes annuels sont rafraîchis une fois par semaine, au plus 45 sociétés par soir. Après une première installation, il faut donc 3 soirs pour avoir tous les comptes. Le bouton ⟳ recharge les dernières données publiées.
 
 ## Si quelque chose ne marche pas
 

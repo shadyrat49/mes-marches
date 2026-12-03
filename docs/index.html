@@ -17,11 +17,11 @@
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: a calm market instrument, read in ten seconds on a phone.
-   IDEA: an atlas plate of the markets: strips on one shared axis, euro zone on top, your stocks below.
+   IDEA: an atlas plate of the markets: strips on one shared axis; your starred lines first.
    PICTURE: the lines themselves, large, with a finger that scrubs through dates.
    COLOUR and TYPE: deep sea ground, sky for gains, signal pink for losses, white ink; Hanken Grotesk 300 for figures.
-   LAYOUT: tallest strip first (euro zone), then the list, then the detail sheet; one column on phones. */
-:root{color-scheme:dark;--bg:#0a2540;--bg2:#0f2f52;--line:#1d4470;--ink:#ffffff;--soft:#b9cde3;--sky:#8fd3ff;--pink:#ff5c8a;
+   LAYOUT: one column on phones, tab bar at the thumb: Favoris, Marchés, Actions, Cryptos. */
+:root{color-scheme:dark;--bg:#0a2540;--bg2:#0f2f52;--line:#1d4470;--ink:#ffffff;--soft:#b9cde3;--sky:#8fd3ff;--pink:#ff5c8a;--gold:#ffd166;
 --safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%}
@@ -29,7 +29,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotes
 a{color:inherit}
 .num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .up{color:var(--sky)}.down{color:var(--pink)}
-button{font:inherit;color:inherit}
+button,input{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--sky);outline-offset:2px;border-radius:6px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -48,7 +48,7 @@ button{font:inherit;color:inherit}
 .alerte[hidden]{display:none}
 </style>
 <header class="top">
-  <h1><a href="#accueil">Mes marchés</a></h1>
+  <h1><a href="#favoris">Mes marchés</a></h1>
   <div class="maj" id="maj">Chargement…</div>
   <button class="refresh" id="refresh" aria-label="Recharger les données" title="Recharger">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg>
@@ -57,9 +57,12 @@ button{font:inherit;color:inherit}
 <div class="alerte" id="alerte" role="status" hidden></div>
 
 <style>
-main{max-width:1000px;margin:0 auto;padding:0 max(5vw,16px) calc(var(--safe-b) + 24px)}
-.strip{padding:22px 0;border-bottom:1px solid var(--line)}
-.strip h2{font-size:15px;font-weight:600;color:var(--soft);margin:0 0 12px}
+main{max-width:1000px;margin:0 auto;padding:0 max(5vw,16px) calc(var(--safe-b) + 96px)}
+.strip{padding:20px 0;border-bottom:1px solid var(--line)}
+.strip:last-child{border-bottom:0}
+.strip h2{font-size:15px;font-weight:600;color:var(--soft);margin:0 0 10px}
+.titre-vue{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:18px}
+.titre-vue h2{font-size:28px;font-weight:700;margin:0;color:var(--ink)}
 .duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
 .card{background:var(--bg2);border:1px solid var(--line);border-radius:18px;padding:16px 16px 12px}
 .card .lab{font-size:15px;color:var(--soft)}
@@ -70,25 +73,45 @@ main{max-width:1000px;margin:0 auto;padding:0 max(5vw,16px) calc(var(--safe-b) +
 .fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .note{font-size:13px;color:var(--soft);margin-top:8px}
 .note.err{color:var(--pink)}
-.vide{padding:28px 18px;text-align:center;color:var(--soft);border:1px dashed var(--line);border-radius:18px}
+.vide{padding:24px 18px;text-align:center;color:var(--soft);border:1px dashed var(--line);border-radius:18px;margin-top:8px}
+.vide a{color:var(--sky);font-weight:600}
 </style>
 <main id="vue" aria-live="polite"></main>
 
 <style>
+.outils{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.recherche{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg2);padding:10px 14px;font-size:16px}
+.recherche::placeholder{color:var(--soft)}
+.puces{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.puces::-webkit-scrollbar{display:none}
+.puce,.seg button{flex:none;min-height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:transparent;cursor:pointer;font-weight:600;font-size:14px}
+.puce[aria-pressed=true],.seg button[aria-pressed=true]{background:var(--sky);color:var(--bg);border-color:var(--sky)}
+.seg{display:inline-flex;gap:4px;padding:3px;border:1px solid var(--line);border-radius:999px}
+.seg button{border:0;min-height:34px}
 .liste{list-style:none;margin:0;padding:0}
+.liste li{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center}
 .liste li+li{border-top:1px solid var(--line)}
-.ligne{display:grid;grid-template-columns:minmax(0,1fr) 84px auto;gap:12px;align-items:center;padding:12px 2px;text-decoration:none;min-height:64px}
-.ligne .sym{font-weight:700;font-size:18px}
+.etoile{width:44px;height:52px;border:0;background:none;cursor:pointer;display:grid;place-items:center;color:var(--soft);padding:0}
+.etoile svg{width:22px;height:22px}
+.etoile[aria-pressed=true]{color:var(--gold)}
+.ligne{display:grid;grid-template-columns:minmax(0,1fr) 72px auto;gap:10px;align-items:center;padding:10px 2px;text-decoration:none;min-height:62px}
+.ligne .sym{font-weight:700;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ligne .nom{font-size:13px;color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ligne .px{text-align:right;font-size:16px}
 .ligne .px small{display:block;font-size:13px;color:var(--soft)}
 .chip{display:inline-block;font-size:13px;font-weight:600;padding:1px 8px;border-radius:999px;background:rgba(143,211,255,.12)}
 .chip.down{background:rgba(255,92,138,.14)}
-.spark{width:84px;height:34px}
+.spark{width:72px;height:32px}
+.compte{font-size:13px;color:var(--soft);margin:8px 0 0}
+</style>
+
+<style>
 .retour{display:inline-flex;align-items:center;gap:6px;min-height:44px;text-decoration:none;color:var(--sky);font-weight:600;margin-top:10px}
-.titre-action{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:4px 0 2px}
+.titre-action{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:4px 0 2px}
 .titre-action h2{font-size:32px;font-weight:700;margin:0;line-height:1.05;color:var(--ink)}
 .titre-action span{color:var(--soft);font-size:15px}
+.titre-action .etoile{width:44px;height:44px;margin-left:auto;border:1px solid var(--line);border-radius:50%}
+.tag{display:inline-block;font-size:12px;color:var(--soft);border:1px solid var(--line);border-radius:6px;padding:0 6px;margin-left:6px;vertical-align:2px;font-weight:600}
 .periodes{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
 .periodes button{min-width:52px;min-height:40px;border-radius:999px;border:1px solid var(--line);background:transparent;cursor:pointer;font-weight:600}
 .periodes button[aria-pressed=true]{background:var(--sky);color:var(--bg);border-color:var(--sky)}
@@ -106,21 +129,29 @@ th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:
 .stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;position:static;background:none}
 .stack td::before{content:attr(data-l);color:var(--soft);font-size:14px}.stack td:first-child{font-weight:700;font-size:17px}
 .stack td:first-child::before{content:none}}
-.lexique{font-size:14px;color:var(--soft);margin:12px 0 0;padding-left:18px}
+.lexique{font-size:14px;color:var(--soft);margin:0;padding-left:18px}
 .lexique li{margin:3px 0}
 </style>
 
 <style>
-.ligne.long .sym{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tag{display:inline-block;font-size:12px;color:var(--soft);border:1px solid var(--line);border-radius:6px;padding:0 6px;margin-left:6px;vertical-align:2px;font-weight:600}
-footer{max-width:1000px;margin:0 auto;padding:18px max(5vw,16px) calc(var(--safe-b) + 28px);font-size:13px;color:var(--soft)}
+.onglets{position:fixed;left:0;right:0;bottom:0;z-index:6;background:rgba(10,37,64,.96);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-top:1px solid var(--line);
+display:grid;grid-template-columns:repeat(4,1fr);padding:4px max(2vw,6px) calc(var(--safe-b) + 4px)}
+.onglets a{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:54px;justify-content:center;text-decoration:none;color:var(--soft);font-size:12px;font-weight:600;border-radius:12px}
+.onglets a svg{width:24px;height:24px}
+.onglets a[aria-current=page]{color:var(--sky)}
+footer{max-width:1000px;margin:0 auto;padding:0 max(5vw,16px) calc(var(--safe-b) + 90px);font-size:13px;color:var(--soft)}
 footer p{margin:6px 0}
 </style>
 <footer>
-  <p>Données publiques récupérées chaque soir de semaine avec OpenBB : BCE (taux, EUR/USD, devises), Nasdaq et Yahoo Finance (cours), SEC et Yahoo Finance (comptes annuels). Cours de clôture, pas de temps réel ; pour les cryptos, cours de fin de journée.</p>
+  <p>Données publiques récupérées chaque soir de semaine avec OpenBB : BCE (taux, devises), Nasdaq et Yahoo Finance (cours), SEC et Yahoo Finance (comptes annuels). Cours de clôture, pas de temps réel ; cryptos : cours de fin de journée.</p>
   <p>Yahoo Finance n'est pas une source officielle. Information seulement, pas un conseil d'investissement. Les données peuvent contenir des erreurs.</p>
-  <p>Pour changer ta liste : modifie <b>config.json</b> sur GitHub (voir le README).</p>
 </footer>
+<nav class="onglets" aria-label="Sections">
+  <a href="#favoris" data-t="favoris"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>Favoris</a>
+  <a href="#marches" data-t="marches"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>Marchés</a>
+  <a href="#actions" data-t="actions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-5 4 4 8-9"/><path d="M15 7h5v5"/></svg>Actions</a>
+  <a href="#cryptos" data-t="cryptos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 7.5h4a2.2 2.2 0 0 1 0 4.5h-4zm0 4.5h4.5a2.2 2.2 0 0 1 0 4.5H9.5zM10.5 6v1.5m0 9V18m3-12v1.5m0 9V18"/></svg>Cryptos</a>
+</nav>
 
 <script>
 {
@@ -134,20 +165,28 @@ const sens = x => x == null ? "" : (x >= 0 ? "up" : "down");
 const dfr = s => { if (!s) return "n/d"; const [y, m, d] = String(s).slice(0, 10).split("-"); return `${d}/${m}/${y}`; };
 const dcourt = s => { const [y, m, d] = String(s).slice(0, 10).split("-"); return `${d}/${m}/${y.slice(2)}`; };
 const dateUTC = s => new Date(String(s).slice(0, 10) + "T00:00:00Z");
+const plat = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const SYMB = {USD: "$", EUR: "€", GBP: "£", JPY: "¥", CNY: "¥", HKD: "HK$", CAD: "CA$", AUD: "A$", CHF: "CHF", KRW: "₩", INR: "₹"};
-const SECTIONS = [["indices", "Bourses mondiales"], ["cryptos", "Cryptos"], ["actions_us", "Actions américaines"], ["actions_monde", "Actions du monde"]];
+const REGIONS = ["France", "Europe", "États-Unis", "Asie et autres"];
+const ETOILE = '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>';
+const ETOILE_VIDE = ETOILE.replace('fill="currentColor"', 'fill="none"');
 
-let D = {meta: null, bce: null, eurusd: null, change: null, actifs: {}};
-let periode = "1A";
+const lire = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
+const ecrire = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+
+let D = {meta: null, bce: null, eurusd: null, change: null, resume: [], parId: {}};
+const details = {};
+let favoris = lire("mm-favoris", null);
+let mode = lire("mm-mode", "jour");                  // variation affichée dans les listes : jour ou période
+let periode = "1A", filtre = {actions: "", cryptos: "", region: "Toutes"};
 
 // ---------- montants et devises
 const decimales = v => v == null ? 2 : Math.abs(v) < 1 ? 4 : Math.abs(v) < 10 ? 3 : 2;
-const unite = a => a.diviseur > 1 ? 1 / a.diviseur : 1;                    // GBp -> £
+const unite = a => a.diviseur > 1 ? 1 / a.diviseur : 1;
 function montant(v, a) {
   if (v == null) return "n/d";
   if (a.categorie === "indices") return n(v, 2) + " pts";
-  const x = v * unite(a), dev = a.devise_iso || "";
-  const s = SYMB[dev] || dev;
+  const x = v * unite(a), dev = a.devise_iso || "", s = SYMB[dev] || dev;
   return n(x, decimales(x)) + (s ? " " + s : "");
 }
 function enEuros(v, a) {
@@ -159,6 +198,17 @@ function enEuros(v, a) {
 }
 const euros = (v, a) => { const e = enEuros(v, a); return e == null || a.devise_iso === "EUR" ? "" : n(e, decimales(e)) + " €"; };
 
+// ---------- favoris
+const estFavori = id => (favoris || []).includes(id);
+function basculer(id) {
+  favoris = estFavori(id) ? favoris.filter(x => x !== id) : [...(favoris || []), id];
+  ecrire("mm-favoris", favoris);
+  document.querySelectorAll(`.etoile[data-id="${CSS.escape(id)}"]`).forEach(b => { const on = estFavori(id); b.setAttribute("aria-pressed", on); b.innerHTML = on ? ETOILE : ETOILE_VIDE; b.setAttribute("aria-label", (on ? "Retirer des favoris : " : "Ajouter aux favoris : ") + b.dataset.nom); });
+  if (location.hash === "#favoris" || location.hash === "") afficher();
+}
+const boutonEtoile = r => `<button type="button" class="etoile" data-id="${esc(r.id)}" data-nom="${esc(r.nom || r.symbole)}" aria-pressed="${estFavori(r.id)}" aria-label="${estFavori(r.id) ? "Retirer des favoris" : "Ajouter aux favoris"} : ${esc(r.nom || r.symbole)}">${estFavori(r.id) ? ETOILE : ETOILE_VIDE}</button>`;
+
+// ---------- chargement
 async function charger(json, force) {
   try {
     const r = await fetch("data/" + json, {cache: force ? "no-cache" : "default"});
@@ -169,13 +219,11 @@ async function charger(json, force) {
 
 async function toutCharger(force) {
   $("#refresh").classList.add("tourne");
-  const meta = await charger("meta.json", force);
-  const [bce, eurusd, change] = await Promise.all(["bce.json", "eurusd.json", "change.json"].map(f => charger(f, force)));
-  const ids = meta && meta.sections ? Object.values(meta.sections).flat() : [];
-  const res = await Promise.all(ids.map(id => charger("actifs/" + encodeURIComponent(id) + ".json", force)));
-  const actifs = {};
-  ids.forEach((id, i) => { if (res[i]) actifs[id] = res[i]; });
-  D = {meta, bce, eurusd, change, actifs};
+  const [meta, bce, eurusd, change, resume] = await Promise.all(["meta.json", "bce.json", "eurusd.json", "change.json", "resume.json"].map(f => charger(f, force)));
+  const parId = {}; (resume || []).forEach(r => parId[r.id] = r);
+  D = {meta, bce, eurusd, change, resume: resume || [], parId};
+  if (force) for (const k in details) delete details[k];
+  if (favoris == null && meta) { favoris = (meta.favoris_defaut || []).slice(); ecrire("mm-favoris", favoris); }
   $("#refresh").classList.remove("tourne");
   bandeau();
   afficher();
@@ -187,17 +235,11 @@ function bandeau() {
   const g = new Date(m.genere);
   $("#maj").innerHTML = "Mis à jour<br>" + esc(g.toLocaleDateString("fr-FR", {day: "2-digit", month: "2-digit"}) + " à " + g.toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"}));
   const jours = (Date.now() - g.getTime()) / 864e5, msgs = [];
-  const parts = Object.values(m.sources || {}).flatMap(v => "ok" in v ? [v] : Object.values(v));
-  if (parts.length && !parts.some(x => x.ok)) msgs.push("La dernière collecte n'a rien récupéré : ouvre l'onglet Actions sur GitHub pour voir l'erreur.");
+  if (m.nb_valeurs && !m.nb_cours_ok) msgs.push("La dernière collecte n'a récupéré aucun cours : ouvre l'onglet Actions sur GitHub pour voir l'erreur.");
   if (jours > 4) msgs.push(`Dernière collecte il y a ${Math.floor(jours)} jours : la mise à jour automatique ne tourne peut-être plus (onglet Actions sur GitHub).`);
   if (!navigator.onLine) msgs.push("Hors ligne : tu vois les dernières données enregistrées sur le téléphone.");
   al.textContent = msgs.join(" ");
   al.hidden = !msgs.length;
-}
-
-function etat(src) {
-  if (!src || src.ok) return "";
-  return `<div class="note err">Source indisponible lors de la dernière collecte${src.maj ? " : données du " + esc(dfr(src.maj)) : ""}.</div>`;
 }
 
 // ---------- graphiques
@@ -208,15 +250,14 @@ function echelle(vals, pad = 0.06) {
   return [lo - m, hi + m];
 }
 
-function sparkline(serie) {
-  if (!serie || serie.length < 2) return '<span></span>';
-  const v = serie.map(p => p[1]), [lo, hi] = echelle(v, 0.02), N = v.length - 1;
+function sparkline(v) {
+  if (!v || v.length < 2) return '<span></span>';
+  const [lo, hi] = echelle(v, 0.02), N = v.length - 1;
   const pts = v.map((y, i) => `${(i / N * 100).toFixed(2)},${(30 - (y - lo) / (hi - lo) * 30).toFixed(2)}`).join(" ");
   const c = v[N] >= v[0] ? "var(--sky)" : "var(--pink)";
   return `<svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="${c}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
 }
 
-// courbe interactive : on glisse le doigt pour lire la valeur à une date
 function courbe(boite, serie, opts = {}) {
   const fmt = opts.fmt || (y => n(y)), escalier = !!opts.escalier;
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -272,52 +313,59 @@ function courbe(boite, serie, opts = {}) {
   dessiner();
 }
 
-// ---------- vues
-function duree(j) { return !j || (j >= 360 && j <= 370) ? "un an" : `${j} jours`; }
-
-function ligneActif(id) {
-  const a = D.actifs[id], idx = id.startsWith("IDX_");
-  const lien = `#actif-${esc(id)}`;
-  if (!a || !a.prix) {
-    const sym = a ? a.symbole : id.replace(/^(IDX_|CRYPTO_)/, "");
-    const src = D.meta && D.meta.sources && D.meta.sources[id];
-    const pourquoi = src && src.prix && !src.prix.ok && !src.prix.maj ? "Introuvable : vérifie le symbole dans config.json" : "Pas encore de cours";
-    return `<li><a class="ligne" href="${lien}"><div><div class="sym">${esc(a && a.nom || sym)}</div><div class="nom">${esc(pourquoi)}</div></div><span></span><span></span></a></li>`;
-  }
-  const p = a.prix, titre = idx ? (a.nom || a.symbole) : a.symbole, sous = idx ? a.symbole : (a.nom || "");
-  const eur = euros(p.dernier, a);
-  return `<li><a class="ligne${idx ? " long" : ""}" href="${lien}">
+// ---------- listes
+const duree = j => !j || (j >= 360 && j <= 370) ? "1 an" : `${j} j`;
+function ligne(r) {
+  const lien = `#actif-${encodeURIComponent(r.id)}`, idx = r.categorie === "indices";
+  const titre = idx ? r.nom : r.symbole, sous = idx ? r.symbole : r.nom;
+  if (r.dernier == null) return `<li>${boutonEtoile(r)}<a class="ligne" href="${lien}"><div><div class="sym">${esc(titre)}</div><div class="nom">${esc(r.ok === false ? "Cours indisponible" : "Pas encore de cours")}</div></div><span></span><span></span></a></li>`;
+  const v = mode === "jour" ? r.var_jour : r.var_periode, eur = euros(r.dernier, r);
+  return `<li>${boutonEtoile(r)}<a class="ligne" href="${lien}">
     <div><div class="sym">${esc(titre)}</div><div class="nom">${esc(sous)}</div></div>
-    ${sparkline(p.serie)}
-    <div class="px num">${esc(montant(p.dernier, a))}<small>${eur ? esc(eur) + " · " : ""}<span class="chip ${sens(p.var_periode)}">${esc(pct(p.var_periode, 0))}</span></small></div></a></li>`;
+    ${sparkline(r.courbe)}
+    <div class="px num">${esc(montant(r.dernier, r))}<small>${eur ? esc(eur) + " · " : ""}<span class="chip ${sens(v)}">${esc(pct(v, mode === "jour" ? 1 : 0))}</span></small></div></a></li>`;
+}
+const liste = rs => rs.length ? `<ul class="liste">${rs.map(ligne).join("")}</ul>` : "";
+const choixMode = () => `<div class="seg" role="group" aria-label="Variation affichée"><button type="button" data-mode="jour" aria-pressed="${mode === "jour"}">Jour</button><button type="button" data-mode="periode" aria-pressed="${mode === "periode"}">${esc(duree(D.meta && D.meta.jours_historique))}</button></div>`;
+function lierMode() {
+  vue.querySelectorAll("[data-mode]").forEach(b => b.addEventListener("click", () => { mode = b.dataset.mode; ecrire("mm-mode", mode); afficher(); }));
+}
+function lienAjout(quoi) {
+  const h = location.hostname, m = h.match(/^([^.]+)\.github\.io$/i), depot = location.pathname.split("/").filter(Boolean)[0];
+  const url = m && depot ? `https://github.com/${m[1]}/${depot}/edit/main/config.json` : null;
+  return `<div class="vide">Une ${quoi} manque ? Ajoute son symbole Yahoo Finance dans <b>config.json</b> ${url ? `: <a href="${esc(url)}" target="_blank" rel="noopener">modifier sur GitHub</a>` : "sur GitHub"}. Elle apparaîtra après la prochaine mise à jour (environ 5 min).</div>`;
 }
 
-function accueil() {
-  const {bce, eurusd, meta} = D, S = (meta && meta.sources) || {};
-  if (!meta) {
-    vue.innerHTML = `<section class="strip"><div class="vide">Aucune donnée pour l'instant.<br>Sur GitHub, ouvre l'onglet <b>Actions</b>, choisis « Mettre à jour les données » puis <b>Run workflow</b>. Reviens dans 5 minutes.</div></section>`;
+function vueFavoris() {
+  if (!D.meta) return vide();
+  const fav = (favoris || []).map(id => D.parId[id]).filter(Boolean);
+  if (!fav.length) {
+    vue.innerHTML = `<div class="titre-vue"><h2>Favoris</h2></div><div class="vide">Aucun favori pour l'instant.<br>Touche l'étoile ☆ à côté d'une valeur dans <a href="#actions">Actions</a>, <a href="#cryptos">Cryptos</a> ou <a href="#marches">Marchés</a>.</div>`;
     return;
   }
-  const eu = eurusd ? `<div class="card">
-      <div class="lab">1 euro vaut</div>
-      <div class="big num">${esc(n(eurusd.dernier, 4))} $</div>
+  const groupes = [["indices", "Indices"], ["cryptos", "Cryptos"], ["actions", "Actions"]]
+    .map(([c, t]) => { const rs = fav.filter(r => r.categorie === c); return rs.length ? `<section class="strip"><h2>${t}</h2>${liste(rs)}</section>` : ""; }).join("");
+  vue.innerHTML = `<div class="titre-vue"><h2>Favoris</h2>${choixMode()}</div>${groupes}`;
+  lierMode();
+}
+
+function vueMarches() {
+  const {bce, eurusd, meta} = D;
+  if (!meta) return vide();
+  const Z = meta.zone || {};
+  const err = z => z && !z.ok ? `<div class="note err">Source indisponible lors de la dernière collecte${z.maj ? " : données du " + esc(dfr(z.maj)) : ""}.</div>` : "";
+  const eu = eurusd ? `<div class="card"><div class="lab">1 euro vaut</div><div class="big num">${esc(n(eurusd.dernier, 4))} $</div>
       <div class="sub"><span class="${sens(eurusd.var_1an)}">${esc(pct(eurusd.var_1an))}</span> pour l'euro sur un an · plus bas ${esc(n(eurusd.min, 4))}, plus haut ${esc(n(eurusd.max, 4))}</div>
-      <div class="fig" id="f-eur"></div>
-      <div class="note">Cours de référence BCE du ${esc(dfr(eurusd.date))}</div>${etat(S.eurusd)}</div>` : `<div class="card"><div class="lab">EUR/USD</div><div class="note err">Pas encore de données.</div></div>`;
+      <div class="fig" id="f-eur"></div><div class="note">Cours de référence BCE du ${esc(dfr(eurusd.date))}</div>${err(Z.eurusd)}</div>` : `<div class="card"><div class="lab">EUR/USD</div><div class="note err">Pas encore de données.</div></div>`;
   const pts = bce ? bce.points : [], der = pts.length ? pts[pts.length - 1] : null;
-  const bc = bce ? `<div class="card">
-      <div class="lab">Taux de dépôt de la BCE</div>
-      <div class="big num">${esc(n(bce.actuel.depot, 2))} %</div>
+  const bc = bce ? `<div class="card"><div class="lab">Taux de dépôt de la BCE</div><div class="big num">${esc(n(bce.actuel.depot, 2))} %</div>
       <div class="sub">${der && pts.length > 1 ? "Depuis le " + esc(dfr(der.date)) : "Inchangé sur la période"} · refinancement ${esc(n(bce.actuel.refi, 2))} %, prêt marginal ${esc(n(bce.actuel.pret_marginal, 2))} %</div>
-      <div class="fig" id="f-bce"></div>
-      <div class="note">Il pilote les taux courts en zone euro (€STR, comptes à terme, en partie le Livret A).</div>${etat(S.bce)}</div>` : `<div class="card"><div class="lab">Taux BCE</div><div class="note err">Pas encore de données.</div></div>`;
-  const listes = SECTIONS.map(([cle, titre]) => {
-    const ids = (meta.sections && meta.sections[cle]) || [];
-    if (!ids.length) return "";
-    return `<section class="strip" id="s-${cle}"><h2>${esc(titre)} · variation sur ${esc(duree(meta.jours_historique))}</h2><ul class="liste">${ids.map(ligneActif).join("")}</ul></section>`;
-  }).join("");
-  vue.innerHTML = `<section class="strip"><h2>Zone euro</h2><div class="duo">${eu}${bc}</div></section>
-    ${listes || '<section class="strip"><div class="vide">Rien à suivre dans config.json.</div></section>'}`;
+      <div class="fig" id="f-bce"></div><div class="note">Il pilote les taux courts en zone euro (€STR, comptes à terme, en partie le Livret A).</div>${err(Z.bce)}</div>` : `<div class="card"><div class="lab">Taux BCE</div><div class="note err">Pas encore de données.</div></div>`;
+  const idx = D.resume.filter(r => r.categorie === "indices");
+  vue.innerHTML = `<div class="titre-vue"><h2>Marchés</h2></div>
+    <section class="strip"><h2>Zone euro</h2><div class="duo">${eu}${bc}</div></section>
+    <section class="strip"><div class="titre-vue" style="padding-top:0;margin-bottom:6px"><h2 style="font-size:15px;color:var(--soft);font-weight:600">Bourses mondiales</h2>${choixMode()}</div>${liste(idx)}</section>`;
+  lierMode();
   if (eurusd) courbe($("#f-eur"), eurusd.serie, {fmt: y => n(y, 4) + " $"});
   if (bce && pts.length) {
     const serie = pts.map(p => [p.date, p.depot]);
@@ -326,6 +374,35 @@ function accueil() {
   }
 }
 
+function vueListe(cat) {
+  if (!D.meta) return vide();
+  const actions = cat === "actions", q = plat(filtre[cat]);
+  let rs = D.resume.filter(r => r.categorie === cat);
+  if (q) rs = rs.filter(r => plat(r.nom).includes(q) || plat(r.symbole).includes(q));
+  if (actions && filtre.region !== "Toutes") rs = rs.filter(r => r.region === filtre.region);
+  const regionsPresentes = REGIONS.filter(g => D.resume.some(r => r.categorie === "actions" && r.region === g))
+    .concat([...new Set(D.resume.filter(r => r.categorie === "actions" && !REGIONS.includes(r.region)).map(r => r.region))]);
+  const puces = actions ? `<div class="puces" role="group" aria-label="Région">${["Toutes", ...regionsPresentes].map(g => `<button type="button" class="puce" data-region="${esc(g)}" aria-pressed="${filtre.region === g}">${esc(g)}</button>`).join("")}</div>` : "";
+  const corps = actions && filtre.region === "Toutes" && !q
+    ? regionsPresentes.map(g => { const l = rs.filter(r => r.region === g); return l.length ? `<section class="strip"><h2>${esc(g)}</h2>${liste(l)}</section>` : ""; }).join("")
+    : `<section class="strip">${liste(rs) || '<div class="vide">Aucun résultat.</div>'}</section>`;
+  const total = D.resume.filter(r => r.categorie === cat).length;
+  vue.innerHTML = `<div class="titre-vue"><h2>${actions ? "Actions" : "Cryptos"}</h2>${choixMode()}</div>
+    <div class="outils"><input class="recherche" id="q" type="search" inputmode="search" autocomplete="off" placeholder="Rechercher ${actions ? "une action" : "une crypto"} (nom, symbole)" value="${esc(filtre[cat])}" aria-label="Rechercher">${puces}</div>
+    <p class="compte">${total} ${actions ? "actions" : "cryptos"} suivies · touche ☆ pour ajouter une valeur à tes favoris.</p>
+    <div id="res">${corps}</div>
+    <section class="strip">${lienAjout(actions ? "action" : "crypto")}</section>`;
+  lierMode();
+  const input = $("#q");
+  input.addEventListener("input", () => { filtre[cat] = input.value; const pos = input.selectionStart; vueListe(cat); const i2 = $("#q"); i2.focus(); try { i2.setSelectionRange(pos, pos); } catch (e) {} });
+  vue.querySelectorAll("[data-region]").forEach(b => b.addEventListener("click", () => { filtre.region = b.dataset.region; vueListe(cat); }));
+}
+
+function vide() {
+  vue.innerHTML = `<section class="strip"><div class="vide">Aucune donnée pour l'instant.<br>Sur GitHub, ouvre l'onglet <b>Actions</b>, choisis « Mettre à jour les données » puis <b>Run workflow</b>. Reviens dans 5 minutes.</div></section>`;
+}
+
+// ---------- fiche détaillée
 function filtrer(serie, per) {
   const jours = {"1M": 31, "3M": 92, "6M": 183, "1A": 366}[per];
   const fin = dateUTC(serie[serie.length - 1][0]).getTime();
@@ -343,37 +420,45 @@ function stats(serie, joursAn) {
 
 function tableComptes(a) {
   const ex = (a.comptes && a.comptes.exercices) || [];
-  if (!ex.length) return '<div class="note err">Comptes non disponibles.</div>';
+  if (!ex.length) return '<div class="note">Comptes pas encore récupérés : ils arrivent au fil des mises à jour (quelques soirs pour tout le catalogue).</div>';
   const dev = ex[ex.length - 1].devise, s = dev ? (SYMB[dev] || dev) : "";
   const md = x => x == null ? "n/d" : n(x / 1e9, 1) + " Md" + (s ? " " + s : "");
-  const bpa = x => x == null ? "n/d" : n(x) + (s ? " " + s : "");
+  const bpa = e => e.bpa_dilue == null ? "n/d" : (e.bpa_calcule ? "≈ " : "") + n(e.bpa_dilue) + (s ? " " + s : "");
+  const calc = ex.some(e => e.bpa_calcule);
   return `<div class="scroll"><table class="stack">
-    <thead><tr><th>Exercice</th><th>Chiffre d'affaires</th><th>Résultat net</th><th>Marge nette</th><th>BPA dilué</th><th>Croissance CA</th></tr></thead>
-    <tbody>${ex.slice().reverse().map(e => `<tr><td>Exercice ${esc(e.exercice ?? dfr(e.cloture))}</td><td class="num" data-l="Chiffre d'affaires">${esc(md(e.ca))}</td><td class="num" data-l="Résultat net">${esc(md(e.resultat_net))}</td><td class="num" data-l="Marge nette">${esc(pct(e.marge_nette, 1, false))}</td><td class="num" data-l="BPA dilué">${esc(bpa(e.bpa_dilue))}</td><td class="num ${sens(e.croissance_ca)}" data-l="Croissance du CA">${esc(pct(e.croissance_ca))}</td></tr>`).join("")}</tbody>
+    <thead><tr><th>Exercice</th><th>Chiffre d'affaires</th><th>Résultat net</th><th>Marge nette</th><th>BPA</th><th>Croissance CA</th></tr></thead>
+    <tbody>${ex.slice().reverse().map(e => `<tr><td>Exercice ${esc(e.exercice ?? dfr(e.cloture))}</td><td class="num" data-l="Chiffre d'affaires">${esc(md(e.ca))}</td><td class="num" data-l="Résultat net">${esc(md(e.resultat_net))}</td><td class="num" data-l="Marge nette">${esc(pct(e.marge_nette, 1, false))}</td><td class="num" data-l="BPA">${esc(bpa(e))}</td><td class="num ${sens(e.croissance_ca)}" data-l="Croissance du CA">${esc(pct(e.croissance_ca))}</td></tr>`).join("")}</tbody>
   </table></div>
-  <div class="note">Exercices clos le ${esc(ex.map(e => dfr(e.cloture)).join(", "))}. ${dev ? "Montants publiés, en " + esc(dev) + "." : "Montants dans la devise de publication de la société (Yahoo ne la précise pas)."} Source : ${esc((a.comptes.source || "").split(" (")[0])}.</div>`;
+  <div class="note">Exercices clos le ${esc(ex.map(e => dfr(e.cloture)).join(", "))}. ${dev ? "Montants publiés, en " + esc(dev) + "." : "Montants dans la devise de publication de la société (Yahoo ne la précise pas)."}${calc ? " ≈ : BPA calculé (résultat net des actionnaires ÷ nombre moyen d'actions), non publié par la source." : ""} Source : ${esc((a.comptes.source || "").split(" (")[0])}.</div>`;
 }
 
-function fiche(id) {
-  const a = D.actifs[id], S = (D.meta && D.meta.sources && D.meta.sources[id]) || {};
-  if (!a) { vue.innerHTML = `<a class="retour" href="#accueil">‹ Mes marchés</a><div class="vide">Pas de données pour ${esc(id)}.</div>`; return; }
-  const p = a.prix, idx = a.categorie === "indices", crypto = a.categorie === "cryptos", action = a.categorie.startsWith("actions");
+async function fiche(id) {
+  const r = D.parId[id];
+  if (!r) { vue.innerHTML = `<a class="retour" href="javascript:history.back()">‹ Retour</a><div class="vide">Valeur inconnue : ${esc(id)}.</div>`; return; }
+  if (!details[id]) {
+    vue.innerHTML = `<a class="retour" href="javascript:history.back()">‹ Retour</a><div class="note">Chargement de ${esc(r.nom || r.symbole)}…</div>`;
+    details[id] = await charger("actifs/" + encodeURIComponent(id) + ".json", false);
+    if (location.hash !== "#actif-" + encodeURIComponent(id)) return;
+  }
+  const a = details[id] ? {...r, ...details[id]} : r, p = details[id] && details[id].prix;
+  const idx = a.categorie === "indices", crypto = a.categorie === "cryptos", action = a.categorie === "actions";
   const libelle = {"1M": "1 mois", "3M": "3 mois", "6M": "6 mois", "1A": "1 an"};
-  const titre = idx ? (a.nom || a.symbole) : a.symbole, sous = idx ? a.symbole : (a.nom || "");
-  const genre = {indices: "Indice", cryptos: "Crypto", actions_us: "Action · États-Unis", actions_monde: "Action"}[a.categorie];
+  const titre = idx ? a.nom : a.symbole, sous = idx ? a.symbole : a.nom;
+  const genre = idx ? "Indice" : crypto ? "Crypto" : "Action · " + a.region;
   const eur = p ? euros(p.dernier, a) : "";
   const quand = p ? (crypto ? "cours de fin de journée du " : "clôture du ") + dfr(p.date) : "";
-  vue.innerHTML = `<a class="retour" href="#accueil">‹ Mes marchés</a>
+  vue.innerHTML = `<a class="retour" href="javascript:history.back()">‹ Retour</a>
     <section class="strip" style="padding-top:8px">
-      <div class="titre-action"><h2>${esc(titre)}</h2><span>${esc(sous)}<span class="tag">${esc(genre)}${a.devise_iso && !idx ? " · " + esc(a.devise_iso) : ""}</span></span></div>
-      ${p ? `<div class="big num">${esc(montant(p.dernier, a))}</div><div class="sub">${eur ? "≈ " + esc(eur) + " au cours BCE · " : ""}${esc(quand)}</div>
+      <div class="titre-action"><h2>${esc(titre)}</h2><span>${esc(sous)}<span class="tag">${esc(genre)}${a.devise_iso && !idx ? " · " + esc(a.devise_iso) : ""}</span></span>${boutonEtoile(a)}</div>
+      ${p ? `<div class="big num">${esc(montant(p.dernier, a))}</div><div class="sub"><span class="${sens(p.var_jour)}">${esc(pct(p.var_jour))}</span> sur la séance · ${eur ? "≈ " + esc(eur) + " au cours BCE · " : ""}${esc(quand)}</div>
       <div class="periodes" role="group" aria-label="Période">${Object.keys(libelle).map(k => `<button type="button" data-p="${k}" aria-pressed="${k === periode}">${k}</button>`).join("")}</div>
       <div class="fig tall" id="f-px"></div>
       <div class="stats" id="stats"></div>
-      <div class="note">Source : ${esc((p.source || "").split(" (")[0])}.${crypto ? " Les cryptos s'échangent 7 jours sur 7 : la volatilité est calculée sur 365 jours." : ""}</div>${etat(S.prix)}` : `<div class="note err">Cours non disponibles.</div>${etat(S.prix)}`}
+      <div class="note">Source : ${esc((p.source || "").split(" (")[0])}.${crypto ? " Les cryptos s'échangent 7 jours sur 7 : la volatilité est calculée sur 365 jours." : ""}</div>` : `<div class="note err">Cours non disponibles${details[id] ? "" : " (hors ligne ?)"}.</div>`}
+      ${r.ok === false && p ? `<div class="note err">Source indisponible lors de la dernière collecte : cours du ${esc(dfr(p.date))}.</div>` : ""}
     </section>
-    ${action ? `<section class="strip"><h2>Comptes annuels</h2>${tableComptes(a)}${etat(S.comptes)}</section>` : ""}
-    <section class="strip"><ul class="lexique" style="margin-top:0">
+    ${action ? `<section class="strip"><h2>Comptes annuels</h2>${details[id] ? tableComptes(a) : ""}</section>` : ""}
+    <section class="strip"><ul class="lexique">
       ${action ? "<li><b>BPA</b> : bénéfice par action.</li><li><b>Marge nette</b> : part du chiffre d'affaires qui reste en bénéfice.</li>" : ""}
       ${idx ? "<li><b>Indice</b> : moyenne pondérée des grandes valeurs d'une place boursière, exprimée en points.</li>" : ""}
       <li><b>Volatilité</b> : ampleur habituelle des variations, ramenée à un an.</li>
@@ -393,13 +478,19 @@ function fiche(id) {
   maj();
 }
 
+// ---------- navigation
 function afficher() {
-  const h = decodeURIComponent(location.hash.replace(/^#/, ""));
-  if (h.startsWith("actif-")) fiche(h.slice(6));
-  else if (h.startsWith("action-")) fiche(h.slice(7).toUpperCase());     // anciens liens
-  else accueil();
+  const h = decodeURIComponent(location.hash.replace(/^#/, "")) || "favoris";
+  const onglet = h.startsWith("actif-") ? null : (["favoris", "marches", "actions", "cryptos"].includes(h) ? h : "favoris");
+  document.querySelectorAll(".onglets a").forEach(a => { if (a.dataset.t === onglet) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  if (h.startsWith("actif-")) return fiche(h.slice(6));
+  if (onglet === "marches") return vueMarches();
+  if (onglet === "actions") return vueListe("actions");
+  if (onglet === "cryptos") return vueListe("cryptos");
+  return vueFavoris();
 }
 
+vue.addEventListener("click", e => { const b = e.target.closest(".etoile"); if (b) { e.preventDefault(); basculer(b.dataset.id); } });
 window.addEventListener("hashchange", () => { afficher(); window.scrollTo(0, 0); });
 window.addEventListener("online", bandeau); window.addEventListener("offline", bandeau);
 $("#refresh").addEventListener("click", () => toutCharger(true));

@@ -1,7 +1,8 @@
 {
-  "indices": ["^FCHI", "^STOXX50E", "^GDAXI", "^FTSE", "^GSPC", "^IXIC", "^N225", "^HSI"],
-  "cryptos": ["BTC", "ETH", "SOL"],
-  "actions_us": ["AAPL", "MSFT", "NVDA"],
-  "actions_monde": ["MC.PA", "AIR.PA", "TTE.PA", "ASML.AS", "7203.T"],
+  "_aide": "Tes ajouts en plus du catalogue (collecte/catalogue.json), avec les symboles Yahoo Finance : actions ex. MC.PA, SAP.DE, 7203.T, AAPL ; cryptos ex. BTC ; indices ex. ^FCHI. Les favoris par défaut ne servent qu'au premier lancement de l'appli : ensuite, tu choisis tes favoris avec l'étoile.",
+  "actions": [],
+  "cryptos": [],
+  "indices": [],
+  "favoris_par_defaut": ["^FCHI", "^GSPC", "BTC", "ETH", "AAPL", "NVDA", "MC.PA", "AIR.PA", "TTE.PA"],
   "jours_historique": 365
 }
