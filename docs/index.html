@@ -429,7 +429,7 @@ function tableComptes(a) {
     <thead><tr><th>Exercice</th><th>Chiffre d'affaires</th><th>Résultat net</th><th>Marge nette</th><th>BPA</th><th>Croissance CA</th></tr></thead>
     <tbody>${ex.slice().reverse().map(e => `<tr><td>Exercice ${esc(e.exercice ?? dfr(e.cloture))}</td><td class="num" data-l="Chiffre d'affaires">${esc(md(e.ca))}</td><td class="num" data-l="Résultat net">${esc(md(e.resultat_net))}</td><td class="num" data-l="Marge nette">${esc(pct(e.marge_nette, 1, false))}</td><td class="num" data-l="BPA">${esc(bpa(e))}</td><td class="num ${sens(e.croissance_ca)}" data-l="Croissance du CA">${esc(pct(e.croissance_ca))}</td></tr>`).join("")}</tbody>
   </table></div>
-  <div class="note">Exercices clos le ${esc(ex.map(e => dfr(e.cloture)).join(", "))}. ${dev ? "Montants publiés, en " + esc(dev) + "." : "Montants dans la devise de publication de la société (Yahoo ne la précise pas)."}${calc ? " ≈ : BPA calculé (résultat net des actionnaires ÷ nombre moyen d'actions), non publié par la source." : ""} Source : ${esc((a.comptes.source || "").split(" (")[0])}.</div>`;
+  <div class="note">Exercices clos le ${esc(ex.map(e => dfr(e.cloture)).join(", "))}. ${dev ? "Montants publiés, en " + esc(dev) + "." : "Montants dans la devise de publication de la société (Yahoo ne la précise pas)."}${calc ? " ≈ : BPA calculé (résultat net revenant aux actionnaires ÷ nombre d'actions en fin d'exercice), non publié par la source." : ""} Source : ${esc((a.comptes.source || "").split(" (")[0])}.</div>`;
 }
 
 async function fiche(id) {

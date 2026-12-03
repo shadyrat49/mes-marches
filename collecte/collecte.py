@@ -243,8 +243,10 @@ def mettre_en_forme_prix(resultat, source, jours_an):
 def prix(obb, v, debut):
     s, cat = v["symbole"], v["categorie"]
     yf = lambda f, sym, src: (lambda: mettre_en_forme_prix(f(symbol=sym, start_date=debut), f"Yahoo Finance (via OpenBB {src})", 365 if cat == "cryptos" else 252))
-    if cat == "indices":
-        return yf(obb.yfinance.index.price.historical, s, "obb.yfinance.index.price.historical")()
+    if cat == "indices":                          # OpenBB ne connaît qu'une liste d'indices : sinon cours générique Yahoo
+        return premier_qui_marche([
+            ("Yahoo indice", yf(obb.yfinance.index.price.historical, s, "obb.yfinance.index.price.historical")),
+            ("Yahoo cours", yf(obb.yfinance.equity.price.historical, s, "obb.yfinance.equity.price.historical"))])
     if cat == "cryptos":
         return premier_qui_marche([
             ("Yahoo", yf(obb.yfinance.crypto.price.historical, f"{s}-USD", "obb.yfinance.crypto.price.historical")),
@@ -277,7 +279,9 @@ def nom_nasdaq(obb, sym):
 DIAGNOSTIC = {}
 BPA = ("diluted_eps", "diluted_earnings_per_share", "basic_eps", "basic_earnings_per_share", "eps_diluted", "eps")
 ACTIONS_DILUEES = ("weighted_average_diluted_shares_outstanding", "diluted_average_shares", "weighted_average_basic_shares_outstanding",
-                   "basic_average_shares", "weighted_average_diluted_shares", "diluted_shares_outstanding")
+                   "basic_average_shares", "weighted_average_diluted_shares", "diluted_shares_outstanding",
+                   "ordinary_shares_number", "share_issued")     # les deux derniers : bilan Yahoo, actions en fin d'exercice
+VERSION_COMPTES = 3
 RESULTAT_ACTIONNAIRES = ("net_income_attributable_to_common_shareholders", "net_income_common_stockholders", "net_income_to_common", "net_income")
 
 
@@ -309,13 +313,35 @@ def mettre_en_forme_comptes(df, source, devise_defaut, cle_diag):
     for i, l in enumerate(lignes):
         a = lignes[i - 1]["ca"] if i else None
         l["croissance_ca"] = num(l["ca"] / a - 1) if a and l["ca"] is not None else None
-    return {"exercices": lignes, "source": source, "maj": maintenant()}
+    return {"exercices": lignes, "source": source, "maj": maintenant(), "version": VERSION_COMPTES}
+
+
+def comptes_yahoo(obb, s, dev):
+    """Compte de résultat Yahoo. Yahoo n'y met ni BPA ni nombre d'actions : on prend le nombre d'actions du bilan
+    (fin d'exercice) pour calculer un BPA approché."""
+    import pandas as pd
+    df = tableau(obb.yfinance.equity.fundamental.income(symbol=s, period="annual", limit=4))
+    source = "Yahoo Finance (via OpenBB obb.yfinance.equity.fundamental.income)"
+    if not any(c in df.columns for c in BPA + ACTIONS_DILUEES):
+        try:
+            bil = tableau(obb.yfinance.equity.fundamental.balance(symbol=s, period="annual", limit=4))
+            DIAGNOSTIC.setdefault("yahoo_balance", sorted(map(str, bil.columns)))
+            col = next((c for c in ("ordinary_shares_number", "share_issued") if c in bil.columns), None)
+            if col:
+                bil = bil[["period_ending", col]].copy()
+                bil["annee"] = pd.to_datetime(bil["period_ending"]).dt.year
+                df = df.copy()
+                df["annee"] = pd.to_datetime(df["period_ending"]).dt.year
+                df = df.merge(bil[["annee", col]].drop_duplicates("annee"), on="annee", how="left").drop(columns="annee")
+                source = "Yahoo Finance (via OpenBB obb.yfinance.equity.fundamental.income et .balance)"
+        except Exception as e:
+            print(f"[{s} bilan] nombre d'actions indisponible : {type(e).__name__}: {str(e).strip()[:120]}")
+    return mettre_en_forme_comptes(df, source, dev, "yahoo_income")
 
 
 def comptes(obb, v):
     s = v["symbole"]
-    yahoo = lambda dev: mettre_en_forme_comptes(tableau(obb.yfinance.equity.fundamental.income(symbol=s, period="annual", limit=4)),
-                                                "Yahoo Finance (via OpenBB obb.yfinance.equity.fundamental.income)", dev, "yahoo_income")
+    yahoo = lambda dev: comptes_yahoo(obb, s, dev)
     if est_us(s):
         return premier_qui_marche([
             ("SEC", lambda: mettre_en_forme_comptes(tableau(obb.sec.income_statement(symbol=s, period="annual", limit=4)),
@@ -332,13 +358,13 @@ def comptes_a_rafraichir(valeurs, anciens, aujourdhui_dt, prioritaires=()):
         if v["categorie"] != "actions":
             continue
         c = (anciens.get(v["id"]) or {}).get("comptes")
-        if not c:
-            rang, age = (0 if v["id"] in prioritaires else 1), timedelta(days=99_999)
+        if not c or c.get("version") != VERSION_COMPTES:     # absents, ou d'une version précédente (sans BPA calculé)
+            rang, age = (0 if v["id"] in prioritaires else 1 if not c else 2), timedelta(days=99_999)
         else:
             try:
-                rang, age = 2, aujourdhui_dt - datetime.fromisoformat(c["maj"].replace("Z", "+00:00"))
+                rang, age = 3, aujourdhui_dt - datetime.fromisoformat(c["maj"].replace("Z", "+00:00"))
             except (KeyError, ValueError, AttributeError):
-                rang, age = 2, timedelta(days=10_000)          # comptes d'une ancienne version, sans date
+                rang, age = 3, timedelta(days=10_000)
         if age > COMPTES_AGE_MAX:
             candidats.append((rang, -age.total_seconds(), v["id"]))
     candidats.sort()
