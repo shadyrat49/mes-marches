@@ -1,0 +1,7 @@
+{
+  "indices": ["^FCHI", "^STOXX50E", "^GDAXI", "^FTSE", "^GSPC", "^IXIC", "^N225", "^HSI"],
+  "cryptos": ["BTC", "ETH", "SOL"],
+  "actions_us": ["AAPL", "MSFT", "NVDA"],
+  "actions_monde": ["MC.PA", "AIR.PA", "TTE.PA", "ASML.AS", "7203.T"],
+  "jours_historique": 365
+}

@@ -1,0 +1,77 @@
+name: Mettre à jour les données
+
+on:
+  schedule:
+    - cron: "17 22 * * 1-5"      # du lundi au vendredi, 22h17 UTC (23h17 à Paris en hiver), après la clôture de Wall Street
+  workflow_dispatch:             # bouton « Run workflow » dans l'onglet Actions
+  push:
+    branches: [main]
+    paths:                       # tes propres modifications : liste d'actions, collecte ou application
+      - config.json
+      - collecte/**
+      - docs/**
+      - "!docs/data/**"
+
+permissions:
+  contents: write                # enregistrer les nouvelles données dans le dépôt
+  pages: write                   # publier l'application sur GitHub Pages
+  id-token: write
+
+concurrency:
+  group: donnees
+  cancel-in-progress: false
+
+jobs:
+  collecte:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0         # historique complet : l'enregistrement des données peut se recaler sur main
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: collecte/requirements.txt
+
+      - name: Installer OpenBB
+        run: pip install -r collecte/requirements.txt
+
+      - name: Collecter les données
+        run: python collecte/collecte.py
+
+      - name: Enregistrer les données
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data
+          if git diff --cached --quiet; then
+            echo "Rien de nouveau."
+          else
+            git commit -m "Données du $(date -u +%Y-%m-%d)"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
+
+      - name: Vérifier qu'au moins une source a répondu
+        run: python collecte/collecte.py --verifier
+
+  publication:
+    needs: collecte
+    if: ${{ always() }}          # publie même si la vérification a échoué : l'appli affiche alors les données de la veille
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploiement.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main              # la version qui contient les données qu'on vient d'enregistrer
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: docs
+      - id: deploiement
+        uses: actions/deploy-pages@v4
