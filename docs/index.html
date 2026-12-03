@@ -129,7 +129,7 @@ const vue = $("#vue");
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const nf = (d) => new Intl.NumberFormat("fr-FR", {minimumFractionDigits: d, maximumFractionDigits: d});
 const n = (x, d = 2) => x == null || isNaN(x) ? "n/d" : nf(d).format(x);
-const pct = (x, d = 1, signe = true) => x == null || isNaN(x) ? "n/d" : (signe && x > 0 ? "+" : "") + nf(d).format(x * 100) + " %";
+const pct = (x, d = 1, signe = true) => { if (x == null || isNaN(x)) return "n/d"; const v = Math.round(x * 100 * 10 ** d) / 10 ** d || 0; return (signe && v > 0 ? "+" : "") + nf(d).format(v) + " %"; };
 const sens = x => x == null ? "" : (x >= 0 ? "up" : "down");
 const dfr = s => { if (!s) return "n/d"; const [y, m, d] = String(s).slice(0, 10).split("-"); return `${d}/${m}/${y}`; };
 const dcourt = s => { const [y, m, d] = String(s).slice(0, 10).split("-"); return `${d}/${m}/${y.slice(2)}`; };
